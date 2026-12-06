@@ -1,16 +1,63 @@
-# React + Vite
+# Morais Constructions Admin
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React, Vite and Tailwind admin site for the Morais Constructions API.
 
-Currently, two official plugins are available:
+## API URL configuration
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Set the full API base URL in `.env`:
 
-## React Compiler
+```dotenv
+VITE_API_BASE_URL=http://16.178.197.239:8000
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The frontend requests the API directly; `vite.config.js` contains no API proxy or backend URL. `.env` is ignored by Git and excluded from the Docker build context.
 
-## Expanding the ESLint configuration
+The IP URL above is suitable only for local testing. Render serves the admin site over HTTPS, so browsers will block requests from it to an HTTP API as mixed content. Configure HTTPS for the API first, then use its HTTPS URL for the Render deployment.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Local development
+
+From this folder:
+
+```bash
+npm install
+npm run dev
+```
+
+Vite reads `VITE_API_BASE_URL` from `.env` at startup.
+
+## Build and run with Docker
+
+Build from this folder, passing the same API URL configured in `.env` as a Docker build argument. Vite embeds this public URL in the production bundle at build time:
+
+```bash
+docker build --build-arg VITE_API_BASE_URL=http://16.178.197.239:8000 -t morais-admin .
+```
+
+Run the site:
+
+```bash
+docker run --rm --name morais-admin -p 8080:10000 morais-admin
+```
+
+Open <http://localhost:8080>.
+
+## Deploy on Render with Docker
+
+Create a **Web Service** from this repository and set:
+
+- **Root Directory:** `mc_admin`
+- **Runtime:** Docker
+- **Dockerfile Path:** `Dockerfile`
+- **Docker Build Context Directory:** `.`
+- **Environment variable:** `VITE_API_BASE_URL` = your full HTTPS API URL, such as `https://api.example.com`. Render passes service environment variables into Docker builds as build arguments, and the Dockerfile declares the matching `ARG`.
+
+The Nginx container listens on port `10000`. Vite compiles `VITE_API_BASE_URL` into the frontend bundle, so update the Render service environment variable and redeploy whenever the API URL changes. The backend CORS allowlist must include this admin site's Render origin.
+
+Do not place secrets in `VITE_*` values: they are public in the browser bundle.
+
+## Quality checks
+
+```bash
+npm run lint
+npm run build
+```

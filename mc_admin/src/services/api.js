@@ -1,4 +1,8 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+
+if (!API_BASE) {
+  console.error('VITE_API_BASE_URL is not configured.')
+}
 
 export async function apiRequest(path, options = {}) {
   const {

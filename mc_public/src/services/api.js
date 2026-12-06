@@ -1,4 +1,8 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+
+if (!API_BASE) {
+  console.error('VITE_API_BASE_URL is not configured.')
+}
 
 export async function getPublicProjects({ page = 1, limit = 12, category } = {}) {
   const params = new URLSearchParams({ page: String(page), limit: String(limit), is_active: 'true' })

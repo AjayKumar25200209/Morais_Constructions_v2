@@ -99,6 +99,37 @@ uvicorn main:app --reload
 
 The API will be available at <http://127.0.0.1:8000>. The `--reload` option restarts the server when you change the code.
 
+## Run with Docker
+
+Docker Desktop (or another Docker Engine) must be running. From a terminal in this `mc_api` directory, build the image:
+
+```powershell
+docker build -t morais-constructions-api .
+```
+
+The image intentionally does **not** contain `.env`. Supply your existing, private `.env` at runtime. First apply the database migration and create the initial admin using one-off containers:
+
+```powershell
+docker run --rm --env-file .env morais-constructions-api alembic upgrade head
+docker run --rm --env-file .env morais-constructions-api python -m core.admin
+```
+
+Then run the API container:
+
+```powershell
+docker run --rm --name morais-api -p 8000:8000 --env-file .env morais-constructions-api
+```
+
+The API will be available at <http://localhost:8000>; its health check is <http://localhost:8000/health>.
+
+**Container networking:** `localhost` inside a container refers to that container, not your Windows host. If PostgreSQL runs directly on Windows, set the host part of `DATABASE_URL` in `.env` to `host.docker.internal` (for example, `postgresql+psycopg://postgres:<password>@host.docker.internal:5432/morais_constructions`). The PostgreSQL database must already exist and allow connections from Docker. For LocalStack running on Windows, set `AWS_S3_ENDPOINT_URL=http://host.docker.internal:4566` in `.env`. If PostgreSQL or LocalStack runs in another Docker container, use a shared Docker network and that service's container name instead.
+
+For production, inject secrets through your deployment platform's secret manager rather than baking them into the image. Rebuild the image after changing backend code:
+
+```powershell
+docker build -t morais-constructions-api .
+```
+
 ## Endpoints
 
 - `GET /` — returns a welcome message.

@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from uuid import uuid4
 
@@ -17,7 +18,7 @@ from core.security import (
 )
 from models import AdminUser, Base
 from models.projects import Project
-from main import app
+from main import CORS_ALLOWED_ORIGINS, app
 from routes.auth import login, logout as logout_endpoint
 from schemas.auth import LoginRequest
 from services.auth_service import authenticate_admin
@@ -136,6 +137,71 @@ class AuthenticationTests(unittest.TestCase):
         operation = app.openapi()["paths"]["/auth/logout"]["post"]
         self.assertIn("security", operation)
         self.assertIn("204", operation["responses"])
+
+    def test_cors_allows_deployed_frontend_origins_and_local_vite(self) -> None:
+        from fastapi.middleware.cors import CORSMiddleware
+
+        async def asgi_app(scope, receive, send):
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 200,
+                    "headers": [],
+                }
+            )
+            await send({"type": "http.response.body", "body": b"ok"})
+
+        for origin in (
+            "https://public-morais-constructions.onrender.com",
+            "https://admin-morais-constructions.onrender.com",
+            "http://localhost:5173",
+            "http://127.0.0.1:5174",
+        ):
+            middleware = CORSMiddleware(
+                asgi_app,
+                allow_origins=CORS_ALLOWED_ORIGINS,
+                allow_credentials=False,
+                allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                allow_headers=["Authorization", "Content-Type"],
+            )
+            messages = []
+
+            async def receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(message):
+                messages.append(message)
+
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "OPTIONS",
+                "scheme": "http",
+                "path": "/projects",
+                "raw_path": b"/projects",
+                "query_string": b"",
+                "headers": [
+                    (b"origin", origin.encode()),
+                    (b"access-control-request-method", b"GET"),
+                    (b"access-control-request-headers", b"authorization"),
+                    (b"host", b"testserver"),
+                ],
+                "client": ("127.0.0.1", 12345),
+                "server": ("testserver", 80),
+            }
+            asyncio.run(middleware(scope, receive, send))
+
+            response_start = next(
+                message
+                for message in messages
+                if message["type"] == "http.response.start"
+            )
+            response_headers = dict(response_start["headers"])
+            self.assertEqual(response_start["status"], 200)
+            self.assertEqual(
+                response_headers[b"access-control-allow-origin"], origin.encode()
+            )
 
     def test_project_slug_is_normalized_and_unique(self) -> None:
         from services.project_service import slug_base, unique_slug

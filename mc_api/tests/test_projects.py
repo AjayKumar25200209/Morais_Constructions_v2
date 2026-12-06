@@ -226,6 +226,45 @@ class ProjectServiceTests(unittest.TestCase):
         self.assertNotIn("aws_access_key_id", kwargs)
         self.assertNotIn("aws_secret_access_key", kwargs)
 
+    @patch.object(settings, "aws_s3_bucket", "production-project-images")
+    @patch.object(settings, "aws_region", "us-east-1")
+    @patch.object(settings, "aws_s3_endpoint_url", "")
+    @patch.object(settings, "aws_access_key_id", None)
+    @patch.object(settings, "aws_secret_access_key", None)
+    @patch.object(settings, "aws_s3_addressing_style", "auto")
+    def test_blank_s3_endpoint_uses_standard_aws_endpoint(self) -> None:
+        client = Mock()
+        with patch.object(project_image_service.boto3, "client", return_value=client) as create:
+            project_image_service._s3_client()
+
+        args, kwargs = create.call_args
+        self.assertEqual(args, ("s3",))
+        self.assertNotIn("endpoint_url", kwargs)
+        self.assertEqual(kwargs["region_name"], "us-east-1")
+
+        project_id = uuid4()
+        image_url = project_image_service._public_url(
+            f"projects/{project_id}/cover/image.jpg"
+        )
+        self.assertTrue(
+            image_url.startswith(
+                f"https://production-project-images.s3.us-east-1.amazonaws.com/projects/{project_id}/"
+            )
+        )
+
+    @patch.object(settings, "aws_s3_bucket", "production-project-images")
+    @patch.object(settings, "aws_region", "us-east-1")
+    @patch.object(settings, "aws_s3_endpoint_url", "   ")
+    @patch.object(settings, "aws_access_key_id", None)
+    @patch.object(settings, "aws_secret_access_key", None)
+    @patch.object(settings, "aws_s3_addressing_style", "auto")
+    def test_whitespace_s3_endpoint_is_omitted(self) -> None:
+        client = Mock()
+        with patch.object(project_image_service.boto3, "client", return_value=client) as create:
+            project_image_service._s3_client()
+
+        self.assertNotIn("endpoint_url", create.call_args.kwargs)
+
     @patch.object(settings, "aws_s3_bucket", "project-images-test")
     @patch.object(settings, "aws_region", "us-east-1")
     @patch.object(settings, "aws_s3_endpoint_url", "http://localhost:4566")

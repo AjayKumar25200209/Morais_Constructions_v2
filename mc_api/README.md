@@ -56,7 +56,7 @@ Then edit `.env` with your real values before running Alembic, creating the admi
 - `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`: optional; set both for LocalStack or when explicitly supplying credentials. If omitted, Boto3 uses its normal credential chain (prefer an IAM role or local AWS profile for real AWS).
 - `AWS_S3_BUCKET`: bucket name.
 - `AWS_REGION`: bucket region (defaults to `us-east-1`).
-- `AWS_S3_ENDPOINT_URL`: optional S3-compatible endpoint, such as LocalStack's `http://localhost:4566`.
+- `AWS_S3_ENDPOINT_URL`: optional S3-compatible endpoint, such as LocalStack's `http://localhost:4566`. Leave it unset or empty for AWS S3.
 - `AWS_S3_ADDRESSING_STYLE`: `path`, `virtual`, or `auto` (defaults to `auto`; use `path` with LocalStack).
 - `AWS_S3_PUBLIC_BASE_URL`: optional CDN/custom public base URL. Otherwise the API builds a standard S3 public URL from bucket and region.
 
@@ -70,6 +70,8 @@ AWS_REGION=us-east-1
 AWS_S3_ENDPOINT_URL=http://localhost:4566
 AWS_S3_ADDRESSING_STYLE=path
 ```
+
+For standard AWS S3, remove `AWS_S3_ENDPOINT_URL` from `.env` (or leave it blank); the application omits the endpoint override and Boto3 uses the AWS regional S3 endpoint. Empty or whitespace-only endpoint values are treated as unset.
 
 The `test` keys are LocalStack-only examples. Do not use them for AWS, and never commit real AWS credentials.
 
@@ -129,6 +131,8 @@ For production, inject secrets through your deployment platform's secret manager
 ```powershell
 docker build -t morais-constructions-api .
 ```
+
+After rebuilding on a server, recreate the API container so it runs the new image and reads the current `.env` values. Stop/remove the previous container before starting the replacement. If a Docker build reports application source layers as `CACHED` after a source-code fix, force a fresh build with `docker build --no-cache -t morais-constructions-api .`.
 
 ## Endpoints
 

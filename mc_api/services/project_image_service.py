@@ -40,9 +40,13 @@ def _s3_client():
 
     client_options = {
         "region_name": settings.aws_region,
-        "endpoint_url": settings.aws_s3_endpoint_url,
         "config": Config(s3={"addressing_style": settings.aws_s3_addressing_style}),
     }
+    # Empty/whitespace optional env vars must behave like unset. Botocore rejects
+    # endpoint_url="" instead of falling back to the normal AWS regional endpoint.
+    endpoint_url = (settings.aws_s3_endpoint_url or "").strip()
+    if endpoint_url:
+        client_options["endpoint_url"] = endpoint_url
     if access_key and secret_key:
         client_options["aws_access_key_id"] = access_key.get_secret_value()
         client_options["aws_secret_access_key"] = secret_key.get_secret_value()
@@ -51,11 +55,13 @@ def _s3_client():
 
 def _public_url(object_key: str) -> str:
     encoded_key = quote(object_key, safe="/")
-    if settings.aws_s3_public_base_url:
-        return f"{settings.aws_s3_public_base_url.rstrip('/')}/{encoded_key}"
-    if settings.aws_s3_endpoint_url:
+    public_base_url = (settings.aws_s3_public_base_url or "").strip()
+    endpoint_url = (settings.aws_s3_endpoint_url or "").strip()
+    if public_base_url:
+        return f"{public_base_url.rstrip('/')}/{encoded_key}"
+    if endpoint_url:
         return (
-            f"{settings.aws_s3_endpoint_url.rstrip('/')}/"
+            f"{endpoint_url.rstrip('/')}/"
             f"{settings.aws_s3_bucket}/{encoded_key}"
         )
     return (
@@ -107,16 +113,18 @@ def upload_project_image(upload: UploadFile, project_id: UUID, image_type: str) 
 
 def _object_key_from_public_url(image_url: str, project_id: UUID) -> str:
     parsed = urlparse(image_url)
-    if settings.aws_s3_public_base_url:
-        base = urlparse(settings.aws_s3_public_base_url)
+    public_base_url = (settings.aws_s3_public_base_url or "").strip()
+    endpoint_url = (settings.aws_s3_endpoint_url or "").strip()
+    if public_base_url:
+        base = urlparse(public_base_url)
         base_path = base.path.rstrip("/")
         if parsed.scheme != base.scheme or parsed.netloc != base.netloc:
             raise ValueError("Project image URL is outside the configured S3 base URL")
         if not parsed.path.startswith(base_path + "/"):
             raise ValueError("Project image URL is outside the configured S3 base URL")
         key = parsed.path[len(base_path) + 1 :]
-    elif settings.aws_s3_endpoint_url:
-        endpoint = urlparse(settings.aws_s3_endpoint_url)
+    elif endpoint_url:
+        endpoint = urlparse(endpoint_url)
         bucket_prefix = f"/{settings.aws_s3_bucket}/"
         if parsed.scheme != endpoint.scheme or parsed.netloc != endpoint.netloc:
             raise ValueError("Project image URL is outside the configured S3 endpoint")

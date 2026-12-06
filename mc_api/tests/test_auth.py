@@ -154,6 +154,8 @@ class AuthenticationTests(unittest.TestCase):
         for origin in (
             "https://public-morais-constructions.onrender.com",
             "https://admin-morais-constructions.onrender.com",
+            "http://16.178.197.239:8080",
+            "http://16.178.197.239:8081",
             "http://localhost:5173",
             "http://127.0.0.1:5174",
         ):

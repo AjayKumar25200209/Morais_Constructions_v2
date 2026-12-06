@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -37,13 +38,26 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     env_file = BACKEND_DIR / ".env"
-    if not env_file.is_file():
+    if env_file.is_file():
+        return Settings()
+
+    required_environment = (
+        "DATABASE_URL",
+        "ADMIN_EMAIL",
+        "ADMIN_PASSWORD",
+        "JWT_SECRET_KEY",
+    )
+    missing = [name for name in required_environment if not os.getenv(name)]
+    if missing:
+        missing_names = ", ".join(missing)
         raise RuntimeError(
-            f"Missing environment file: {env_file}. "
-            "From the mc_api directory, run "
-            "Copy-Item .env.example .env, then edit .env with your real settings."
+            f"Missing configuration: {missing_names}. Provide these values in "
+            f"{env_file} for local development or inject them into the process/container."
         )
-    return Settings()
+
+    # Docker and deployment platforms inject environment variables. Do not
+    # require or copy a local .env file into the container image.
+    return Settings(_env_file=None)
 
 
 settings = get_settings()

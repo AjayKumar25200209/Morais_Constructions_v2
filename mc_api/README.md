@@ -101,13 +101,13 @@ The API will be available at <http://127.0.0.1:8000>. The `--reload` option rest
 
 ## Run with Docker
 
-Docker Desktop (or another Docker Engine) must be running. From a terminal in this `mc_api` directory, build the image:
+Docker Engine must be running. On your Ubuntu server, from the `mc_api` directory containing `Dockerfile` and `.env`, build the image:
 
 ```powershell
 docker build -t morais-constructions-api .
 ```
 
-The image intentionally does **not** contain `.env`. Supply your existing, private `.env` at runtime. First apply the database migration and create the initial admin using one-off containers:
+The image intentionally does **not** contain `.env` (the `.dockerignore` excludes it). The `--env-file .env` option reads your host-side `.env` and injects its variables into each container at runtime. It does **not** copy the file into the image. Confirm the file is in your current directory with `ls -l .env`; do not print its contents or commit it. First apply the database migration and create the initial admin using one-off containers:
 
 ```powershell
 docker run --rm --env-file .env morais-constructions-api alembic upgrade head
@@ -122,7 +122,7 @@ docker run --rm --name morais-api -p 8000:8000 --env-file .env morais-constructi
 
 The API will be available at <http://localhost:8000>; its health check is <http://localhost:8000/health>.
 
-**Container networking:** `localhost` inside a container refers to that container, not your Windows host. If PostgreSQL runs directly on Windows, set the host part of `DATABASE_URL` in `.env` to `host.docker.internal` (for example, `postgresql+psycopg://postgres:<password>@host.docker.internal:5432/morais_constructions`). The PostgreSQL database must already exist and allow connections from Docker. For LocalStack running on Windows, set `AWS_S3_ENDPOINT_URL=http://host.docker.internal:4566` in `.env`. If PostgreSQL or LocalStack runs in another Docker container, use a shared Docker network and that service's container name instead.
+**Container networking:** `localhost` inside a container refers to that container, not your Ubuntu host. If PostgreSQL runs directly on the Ubuntu host, use a reachable host address in `DATABASE_URL` and configure PostgreSQL to accept Docker-host connections. If PostgreSQL or LocalStack runs in another Docker container, attach both containers to a shared Docker network and use the database/service container name. For AWS S3, use the bucket's normal AWS endpoint and provide credentials through the container environment or an AWS IAM role; don't use a LocalStack `localhost` endpoint in production.
 
 For production, inject secrets through your deployment platform's secret manager rather than baking them into the image. Rebuild the image after changing backend code:
 
